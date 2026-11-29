@@ -1,7 +1,7 @@
 /* Service worker : permet de jouer sans connexion.
  * « Réseau d'abord, sinon cache » : toujours la dernière version quand il y a du réseau,
  * et le jeu marche hors-ligne. Les photos, elles, sont dans le téléphone (IndexedDB). */
-const VERSION = "nadmemorio-v2";
+const VERSION = "nadmemorio-v3";
 const SHELL = [
   "./",
   "index.html",
@@ -15,6 +15,8 @@ const SHELL = [
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/apple-touch-icon.png",
+  "img/logo-bynad.png",
+  "audio/tropical-sunset-dub.mp3",
 ];
 
 self.addEventListener("install", (e) => {

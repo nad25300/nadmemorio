@@ -159,7 +159,7 @@ async function renderHome() {
 }
 
 function renderToggles() {
-  const m = settings.music ? "🎵 Reggae ON" : "🎵 Reggae OFF";
+  const m = settings.music ? "🎵 Musique ON" : "🎵 Musique OFF";
   const s = settings.sfx ? "🔊 Sons ON" : "🔇 Sons OFF";
   ["btn-music", "btn-music-2"].forEach((id) => { $(id).textContent = m; $(id).setAttribute("aria-pressed", String(settings.music)); $(id).classList.toggle("off", !settings.music); });
   ["btn-sfx", "btn-sfx-2"].forEach((id) => { $(id).textContent = s; $(id).setAttribute("aria-pressed", String(settings.sfx)); $(id).classList.toggle("off", !settings.sfx); });
@@ -341,7 +341,7 @@ async function startGame(album, level) {
 
 function makeCard(c, i) {
   const card = h("button", { class: "card", "data-key": c.key, "aria-label": `Carte ${i + 1}`, style: { animationDelay: `${i * 22}ms` } },
-    h("span", { class: "face back" }, h("span", { class: "mono" }, "N")),
+    h("span", { class: "face back" }, h("img", { class: "back-logo", src: "img/logo-bynad.png", alt: "", draggable: "false" })),
     h("span", { class: "face front" }, c.src ? h("img", { src: c.src, alt: "", draggable: "false" }) : h("span", { class: "emoji" }, c.emoji)));
   card.addEventListener("click", () => onTap(card));
   return card;
@@ -561,4 +561,5 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 
+if (settings.music) audio.preloadMusic();
 renderHome();
