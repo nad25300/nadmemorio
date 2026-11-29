@@ -3,7 +3,7 @@
  * - Sans réseau : on joue avec la dernière version gardée en mémoire.
  * - Les albums (IndexedDB) ne sont JAMAIS touchés : seul le cache des fichiers du jeu est renouvelé.
  * ⚠ Changer VERSION à chaque mise à jour publiée (même numéro que APP_VERSION dans js/app.js). */
-const VERSION = "nadmemorio-1.4";
+const VERSION = "nadmemorio-1.5";
 const SHELL = [
   "./",
   "index.html",
@@ -21,6 +21,7 @@ const SHELL = [
   "icons/apple-touch-icon.png",
   "icons/favicon-64.png",
   "img/logo-bynad.png",
+  "img/card-back.webp",
   "audio/tropical-sunset-dub.mp3",
 ];
 

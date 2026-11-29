@@ -6,7 +6,7 @@ import { initPuzzle } from "./puzzle.js";
 import { initZoom } from "./zoom.js";
 
 /* Numéro de version affiché dans les Paramètres (à changer avec VERSION dans sw.js). */
-const APP_VERSION = "1.4";
+const APP_VERSION = "1.5";
 /* Adresse publique du jeu (utilisée pour le QR code quand on teste sur le PC). */
 const PUBLIC_URL = "https://nad25300.github.io/nadmemorio/";
 
@@ -35,7 +35,8 @@ const GAMES = [
   { id: "puzzle", icon: "🧩", name: "Puzzle", desc: "Reconstitue" },
   { id: "zoom",   icon: "🔍", name: "Zoom",   desc: "Devine" },
 ];
-const PLAYER_COLORS = ["#60a5fa", "#c084fc", "#f472b6", "#34d399"];
+/* Couleurs des joueurs : 1 bleu, 2 vert, 3 rouge, 4 rose */
+const PLAYER_COLORS = ["#3b9bff", "#22d36b", "#ff4d4d", "#ff5cc8"];
 const DEMO = {
   id: "demo",
   name: "Démo émojis",
@@ -428,7 +429,7 @@ async function startGame(album, level) {
 
 function makeCard(c, i) {
   const card = h("button", { class: "card", "data-key": c.key, "aria-label": `Carte ${i + 1}`, style: { animationDelay: `${i * 22}ms` } },
-    h("span", { class: "face back" }, h("img", { class: "back-logo", src: "img/logo-bynad.png", alt: "", draggable: "false" })),
+    h("span", { class: "face back" }),
     h("span", { class: "face front" }, c.src ? h("img", { src: c.src, alt: "", draggable: "false" }) : h("span", { class: "emoji" }, c.emoji)));
   card.addEventListener("click", () => onTap(card));
   return card;
@@ -503,6 +504,7 @@ function renderHud() {
   hp.hidden = !multi;
   if (multi) {
     hp.style.setProperty("--n", game.players.length);
+    hp.classList.toggle("many", game.players.length >= 3);
     hp.replaceChildren(...game.players.map((p, i) => h("div", {
       class: "player" + (i === game.current ? " active" : ""), style: { "--c": p.color },
     }, h("span", { class: "pname" }, p.name), h("strong", {}, String(p.score)))));
@@ -585,7 +587,7 @@ function layoutBoard() {
   const wrap = $("board-wrap");
   const gap = Math.round(Math.max(6, Math.min(12, innerWidth / 50)));
   const byW = (wrap.clientWidth - gap * (cols - 1)) / cols;
-  const byH = ((wrap.clientHeight - gap * (rows - 1)) / rows) * 3 / 4;
+  const byH = ((wrap.clientHeight - gap * (rows - 1)) / rows) * 2 / 3;   // cartes au format 2:3
   const w = Math.floor(Math.max(40, Math.min(byW, byH, 170)));
   document.documentElement.style.setProperty("--card-w", `${w}px`);
   document.documentElement.style.setProperty("--gap", `${gap}px`);

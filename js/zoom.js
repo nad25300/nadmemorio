@@ -164,6 +164,7 @@ export function initZoom(ctx) {
     hp.hidden = !multi;
     if (multi) {
       hp.style.setProperty("--n", st.players.length);
+      hp.classList.toggle("many", st.players.length >= 3);
       hp.replaceChildren(...st.players.map((p, i) => h("div", {
         class: "player" + (i === st.buzzer ? " active" : "") + (p.locked ? " locked" : ""), style: { "--c": p.color },
       }, h("span", { class: "pname" }, p.name), h("strong", {}, String(p.score)))));
