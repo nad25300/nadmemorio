@@ -33,6 +33,9 @@
       </button>
 
       <div class="glass panel">
+        <div class="label">Jeu</div>
+        <div class="games" id="games" role="radiogroup" aria-label="Choix du jeu"></div>
+
         <div class="label">Album</div>
         <button class="album-chip" id="album-chip">
           <span class="album-cover" id="album-chip-cover"></span>
@@ -40,9 +43,11 @@
           <span class="chev">›</span>
         </button>
 
-        <div class="label">Joueurs</div>
-        <div class="seg" id="players-seg" role="radiogroup" aria-label="Nombre de joueurs"></div>
-        <div class="names" id="names"></div>
+        <div class="players-block" id="players-block">
+          <div class="label">Joueurs</div>
+          <div class="seg" id="players-seg" role="radiogroup" aria-label="Nombre de joueurs"></div>
+          <div class="names" id="names"></div>
+        </div>
 
         <div class="label">Niveau <span class="label-hint">— touche pour jouer</span></div>
         <div class="levels" id="levels"></div>
@@ -156,8 +161,42 @@
     <main class="board-wrap" id="board-wrap">
       <div class="board" id="board" aria-label="Plateau de cartes"></div>
     </main>
-    <div class="turn-banner" id="turn-banner" aria-live="polite"></div>
   </section>
+
+  <!-- ================= PUZZLE ================= -->
+  <section id="screen-puzzle" class="screen game-screen" aria-label="Puzzle">
+    <header class="hud">
+      <div class="hud-row">
+        <button class="round" id="pz-quit" aria-label="Quitter">✕</button>
+        <div class="hud-stats" id="pz-stats"></div>
+        <button class="round" id="pz-peek" aria-label="Maintenir pour voir le modèle">👁</button>
+      </div>
+    </header>
+    <main class="board-wrap" id="pz-wrap">
+      <div class="pz-board" id="pz-board"></div>
+    </main>
+    <p class="game-tip">Touche 2 pièces pour les échanger · maintiens 👁 pour voir le modèle</p>
+  </section>
+
+  <!-- ================= ZOOM MYSTÈRE ================= -->
+  <section id="screen-zoom" class="screen game-screen" aria-label="Zoom mystère">
+    <header class="hud">
+      <div class="hud-row">
+        <button class="round" id="zm-quit" aria-label="Quitter">✕</button>
+        <div class="hud-stats" id="zm-stats"></div>
+        <span class="round ghost"></span>
+      </div>
+      <div class="hud-players" id="zm-players"></div>
+    </header>
+    <div class="zm-progress"><div id="zm-bar"></div></div>
+    <p class="zm-msg" id="zm-msg" aria-live="polite"></p>
+    <main class="board-wrap" id="zm-wrap">
+      <div class="zm-frame" id="zm-frame"><img id="zm-img" alt="Photo mystère" draggable="false"></div>
+    </main>
+    <div class="zm-actions" id="zm-actions"></div>
+  </section>
+
+  <div class="turn-banner" id="turn-banner" aria-live="polite"></div>
 
   <!-- ================= FENÊTRES ================= -->
   <div class="overlay" id="overlay-win" hidden>
@@ -194,6 +233,17 @@
       <div class="modal-actions row">
         <button class="btn" id="confirm-no">Annuler</button>
         <button class="btn danger" id="confirm-yes">Supprimer</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay-pick" hidden>
+    <div class="modal glass pick" role="dialog" aria-modal="true" aria-labelledby="pick-title">
+      <h2 id="pick-title">Choisis ta photo</h2>
+      <div class="pick-grid" id="pick-grid"></div>
+      <div class="modal-actions row">
+        <button class="btn" id="pick-cancel">Annuler</button>
+        <button class="btn primary" id="pick-random">🎲 Au hasard</button>
       </div>
     </div>
   </div>

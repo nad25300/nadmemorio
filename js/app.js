@@ -2,9 +2,11 @@ import * as db from "./db.js";
 import { processImage } from "./images.js";
 import * as audio from "./audio.js";
 import { qrSvg } from "./qr.js";
+import { initPuzzle } from "./puzzle.js";
+import { initZoom } from "./zoom.js";
 
 /* Numéro de version affiché dans les Paramètres (à changer avec VERSION dans sw.js). */
-const APP_VERSION = "1.3";
+const APP_VERSION = "1.4";
 /* Adresse publique du jeu (utilisée pour le QR code quand on teste sur le PC). */
 const PUBLIC_URL = "https://nad25300.github.io/nadmemorio/";
 
@@ -18,6 +20,21 @@ const LEVELS = [
   { id: "expert",    name: "Expert",    pairs: 12, cols: 4 },
   { id: "maxi",      name: "Maxi",      pairs: 15, cols: 5 },
 ];
+const PUZZLE_LEVELS = [
+  { id: "facile",    name: "Facile",    n: 3 },
+  { id: "moyen",     name: "Moyen",     n: 4 },
+  { id: "difficile", name: "Difficile", n: 5 },
+];
+const ZOOM_LEVELS = [
+  { id: "facile",    name: "Facile",    zoom: 3.5, dur: 10, info: "Dézoom rapide" },
+  { id: "moyen",     name: "Moyen",     zoom: 6,   dur: 14, info: "Dézoom moyen" },
+  { id: "difficile", name: "Difficile", zoom: 10,  dur: 18, info: "Zoom très fort" },
+];
+const GAMES = [
+  { id: "memory", icon: "🃏", name: "Memory", desc: "Les paires" },
+  { id: "puzzle", icon: "🧩", name: "Puzzle", desc: "Reconstitue" },
+  { id: "zoom",   icon: "🔍", name: "Zoom",   desc: "Devine" },
+];
 const PLAYER_COLORS = ["#60a5fa", "#c084fc", "#f472b6", "#34d399"];
 const DEMO = {
   id: "demo",
@@ -30,7 +47,7 @@ const MISMATCH_DELAY = 950;
 /* ===================== Sauvegarde locale ===================== */
 const KEY = "nadmemorio.settings.v1";
 const settings = Object.assign(
-  { music: true, sfx: true, vibrate: true, players: 1, names: ["Joueur 1", "Joueur 2", "Joueur 3", "Joueur 4"], albumId: "demo", best: {} },
+  { game: "memory", music: true, sfx: true, vibrate: true, players: 1, names: ["Joueur 1", "Joueur 2", "Joueur 3", "Joueur 4"], albumId: "demo", best: {} },
   (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
 );
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (_) {} };
@@ -42,7 +59,12 @@ function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
     if (k === "class") el.className = v;
-    else if (k === "style") Object.assign(el.style, v);
+    else if (k === "style") {
+      for (const [sk, sv] of Object.entries(v)) {
+        if (sk.startsWith("--")) el.style.setProperty(sk, sv);   // variables CSS (couleur du joueur…)
+        else el.style[sk] = sv;
+      }
+    }
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else if (v === true) el.setAttribute(k, "");
     else if (v !== false && v != null) el.setAttribute(k, v);
@@ -89,7 +111,7 @@ function confirmBox(text, yes = "Supprimer") {
 }
 
 /* ===================== Navigation ===================== */
-const screens = ["home", "albums", "editor", "game", "settings"];
+const screens = ["home", "albums", "editor", "game", "settings", "puzzle", "zoom"];
 function show(name) {
   screens.forEach((s) => $(`screen-${s}`).classList.toggle("active", s === name));
   $(`screen-${name}`).scrollTop = 0;
@@ -107,6 +129,33 @@ async function currentAlbum() {
   return { ...DEMO, count: DEMO.emojis.length, cover: null };
 }
 
+/** Images d'un album utilisables par le Puzzle et le Zoom (les émojis de la démo sont dessinés en image). */
+const emojiCache = new Map();
+function emojiImage(e, i) {
+  if (!emojiCache.has(e)) {
+    const c = document.createElement("canvas"); c.width = 480; c.height = 640;
+    const g = c.getContext("2d");
+    const hue = (i * 47) % 360;
+    const grd = g.createLinearGradient(0, 0, 480, 640);
+    grd.addColorStop(0, `hsl(${hue}, 75%, 62%)`); grd.addColorStop(1, `hsl(${hue + 50}, 70%, 38%)`);
+    g.fillStyle = grd; g.fillRect(0, 0, 480, 640);
+    g.font = "300px serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(e, 240, 340);
+    emojiCache.set(e, c.toDataURL("image/jpeg", 0.88));
+  }
+  return emojiCache.get(e);
+}
+async function albumSources(album) {
+  if (album.emojis) return album.emojis.map(emojiImage);
+  const photos = await db.getPhotos(album.id);
+  return photos.map((p) => bags.game.make(p.blob));
+}
+function playerList() {
+  return Array.from({ length: settings.players }, (_, i) => ({
+    name: (settings.names[i] || "").trim() || `Joueur ${i + 1}`, color: PLAYER_COLORS[i],
+  }));
+}
+
 /* ===================== ACCUEIL ===================== */
 async function renderHome() {
   bags.home.clear();
@@ -114,6 +163,15 @@ async function renderHome() {
   const album = await currentAlbum();
 
   $("cta-create").hidden = albums.length > 0;
+
+  // Choix du jeu
+  if (!GAMES.some((g) => g.id === settings.game)) settings.game = "memory";
+  $("games").replaceChildren(...GAMES.map((g) => h("button", {
+    class: "game-tile" + (settings.game === g.id ? " on" : ""),
+    role: "radio", "aria-checked": String(settings.game === g.id),
+    onclick: () => { settings.game = g.id; save(); renderHome(); },
+  }, h("span", { class: "gi" }, g.icon), h("strong", {}, g.name), h("small", {}, g.desc))));
+  $("players-block").hidden = settings.game === "puzzle";
 
   // Album choisi
   const cover = $("album-chip-cover");
@@ -143,20 +201,31 @@ async function renderHome() {
     }
   }
 
-  // Niveaux
+  // Niveaux (différents selon le jeu)
   const count = album.count;
   const tooFew = count < MIN_PHOTOS;
-  $("levels").replaceChildren(...LEVELS.map((lvl) => {
-    const locked = tooFew || count < lvl.pairs;
-    const best = settings.best[`${album.id}:${lvl.id}`];
-    return h("button", {
-      class: "level", disabled: locked,
-      onclick: () => startGame(album, lvl),
-    },
-      h("strong", {}, lvl.name),
-      h("small", {}, `${lvl.pairs * 2} cartes`),
-      h("span", { class: "best" }, locked ? `🔒 ${Math.max(lvl.pairs, MIN_PHOTOS)} photos` : best && settings.players === 1 ? `🏆 ${best.moves} coups` : ""));
-  }));
+  const solo = settings.players === 1;
+  const tile = (lvl, info, locked, lockText, bestText, onclick) => h("button", { class: "level", disabled: locked, onclick },
+    h("strong", {}, lvl.name), h("small", {}, info), h("span", { class: "best" }, locked ? `🔒 ${lockText}` : bestText || ""));
+  let tiles;
+  if (settings.game === "puzzle") {
+    tiles = PUZZLE_LEVELS.map((lvl) => {
+      const best = settings.best[`pz:${album.id}:${lvl.id}`];
+      return tile(lvl, `${lvl.n * lvl.n} pièces`, tooFew, `${MIN_PHOTOS} photos`, best && `🏆 ${best.moves} coups`, () => pickPhoto(album, lvl));
+    });
+  } else if (settings.game === "zoom") {
+    tiles = ZOOM_LEVELS.map((lvl) => {
+      const best = settings.best[`zm:${album.id}:${lvl.id}`];
+      return tile(lvl, lvl.info, tooFew, `${MIN_PHOTOS} photos`, best && solo && `🏆 ${best.score} pts`, () => startZoom(album, lvl));
+    });
+  } else {
+    tiles = LEVELS.map((lvl) => {
+      const best = settings.best[`${album.id}:${lvl.id}`];
+      return tile(lvl, `${lvl.pairs * 2} cartes`, tooFew || count < lvl.pairs, `${Math.max(lvl.pairs, MIN_PHOTOS)} photos`,
+        best && solo && `🏆 ${best.moves} coups`, () => startGame(album, lvl));
+    });
+  }
+  $("levels").replaceChildren(...tiles);
   const hint = $("levels-hint");
   hint.hidden = !tooFew;
   if (tooFew) hint.textContent = `Ajoute encore ${MIN_PHOTOS - count} photo(s) à cet album pour jouer.`;
@@ -198,6 +267,8 @@ function goHome() {
   if (pendingReload) { location.reload(); return; }   // une mise à jour attendait la fin de la partie
   stopTimer();
   game.active = false;
+  puzzle.stop(); zoom.stop(); busy = false;
+  $("overlay-win").hidden = true;
   bags.game.clear();
   renderHome();
   show("home");
@@ -331,8 +402,9 @@ async function startGame(album, level) {
   Object.assign(game, {
     active: true, album, level, current: 0, first: null, lock: false,
     moves: 0, found: 0, seconds: 0, started: false, paused: false,
-    players: Array.from({ length: n }, (_, i) => ({ name: (settings.names[i] || "").trim() || `Joueur ${i + 1}`, color: PLAYER_COLORS[i], score: 0 })),
+    players: playerList().map((p) => ({ ...p, score: 0 })),
   });
+  replay = () => startGame(album, level);
 
   let faces;
   if (album.emojis) {
@@ -464,38 +536,42 @@ function onWin() {
   stopTimer();
   game.active = false;
   const { level, moves, seconds, players, album } = game;
-  const multi = players.length > 1;
+  if (players.length > 1) {
+    showWin({ ranking: players, unit: "paire", text: `${level.pairs} paires en ${fmtTime(seconds)}` });
+    return;
+  }
+  const key = `${album.id}:${level.id}`;
+  const prev = settings.best[key];
+  const record = !prev || moves < prev.moves || (moves === prev.moves && seconds < prev.seconds);
+  if (record) { settings.best[key] = { moves, seconds }; save(); }
+  const ratio = moves / level.pairs;
+  const stars = ratio <= 1.5 ? 3 : ratio <= 2.2 ? 2 : 1;
+  showWin({ stars, title: ["", "Pas mal !", "Bien joué !", "Incroyable !"][stars], text: `${level.pairs} paires · ${moves} coups · ${fmtTime(seconds)}`, record });
+}
+
+/** Fenêtre de fin commune aux 3 jeux : étoiles (solo) ou podium (multijoueur). */
+function showWin({ stars = 0, title = "", text = "", ranking = null, unit = "point", record = false }) {
   const rank = $("win-ranking");
   rank.replaceChildren();
-  $("win-record").hidden = true;
-
-  if (!multi) {
-    const key = `${album.id}:${level.id}`;
-    const prev = settings.best[key];
-    const isRecord = !prev || moves < prev.moves || (moves === prev.moves && seconds < prev.seconds);
-    if (isRecord) { settings.best[key] = { moves, seconds }; save(); }
-    const ratio = moves / level.pairs;
-    const stars = ratio <= 1.5 ? 3 : ratio <= 2.2 ? 2 : 1;
-    $("win-stars").replaceChildren(...[1, 2, 3].map((n) => h("span", { class: n <= stars ? "" : "off" }, "★")));
-    $("win-title").textContent = ["", "Pas mal !", "Bien joué !", "Incroyable !"][stars];
-    $("win-text").textContent = `${level.pairs} paires · ${moves} coups · ${fmtTime(seconds)}`;
-    $("win-record").hidden = !isRecord;
-  } else {
-    const sorted = players.slice().sort((a, b) => b.score - a.score);
-    const top = sorted[0].score;
-    const winners = sorted.filter((p) => p.score === top);
+  if (ranking) {
+    const sorted = ranking.slice().sort((a, b) => b.score - a.score);
+    const winners = sorted.filter((p) => p.score === sorted[0].score);
     $("win-stars").replaceChildren(h("span", {}, winners.length > 1 ? "🤝" : "👑"));
     $("win-title").textContent = winners.length > 1 ? "Égalité !" : `${winners[0].name} gagne !`;
-    $("win-text").textContent = `${level.pairs} paires en ${fmtTime(seconds)}`;
     let place = 0, last = null;
     sorted.forEach((p, i) => {
       if (p.score !== last) { place = i + 1; last = p.score; }
       rank.append(h("li", { style: { "--c": p.color } },
         h("span", { class: "medal" }, ["🥇", "🥈", "🥉", "4"][place - 1]),
         h("span", { class: "pname" }, p.name),
-        h("strong", {}, `${p.score} paire${p.score > 1 ? "s" : ""}`)));
+        h("strong", {}, `${p.score} ${unit}${p.score > 1 ? "s" : ""}`)));
     });
+  } else {
+    $("win-stars").replaceChildren(...[1, 2, 3].map((n) => h("span", { class: n <= stars ? "" : "off" }, "★")));
+    $("win-title").textContent = title;
   }
+  $("win-text").textContent = text;
+  $("win-record").hidden = !record;
   $("overlay-win").hidden = false;
   audio.sfx.win();
   vibrate([40, 60, 40, 60, 80]);
@@ -520,7 +596,8 @@ $("btn-menu").addEventListener("click", () => (game.started ? pause() : goHome()
 $("btn-restart").addEventListener("click", () => startGame(game.album, game.level));
 $("btn-resume").addEventListener("click", resume);
 $("btn-quit").addEventListener("click", () => { $("overlay-pause").hidden = true; goHome(); });
-$("btn-again").addEventListener("click", () => { $("overlay-win").hidden = true; startGame(game.album, game.level); });
+let replay = () => goHome();
+$("btn-again").addEventListener("click", () => { $("overlay-win").hidden = true; replay(); });
 $("btn-home").addEventListener("click", () => { $("overlay-win").hidden = true; goHome(); });
 
 /* ===================== Confettis ===================== */
@@ -548,11 +625,47 @@ function confetti() {
   })(t0);
 }
 
+/* ===================== PUZZLE & ZOOM ===================== */
+let busy = false;   // une partie de Puzzle ou de Zoom est en cours
+const gameCtx = {
+  $, h, show, audio, vibrate, fmtTime, shuffle, settings, save, confirmBox, announce, showWin,
+  goHome: () => goHome(),
+  setBusy: (v) => { busy = v; },
+  setReplay: (fn) => { replay = fn; },
+};
+const puzzle = initPuzzle(gameCtx);
+const zoom = initZoom(gameCtx);
+
+let pickSources = [], pickLevel = null;
+async function pickPhoto(album, lvl) {
+  bags.game.clear();
+  pickSources = await albumSources(album);
+  pickLevel = { album, lvl };
+  $("pick-grid").replaceChildren(...pickSources.map((src) => h("button", {
+    class: "pick-thumb", style: { backgroundImage: `url("${src}")` }, "aria-label": "Choisir cette photo",
+    onclick: () => startPuzzle(src),
+  })));
+  $("overlay-pick").hidden = false;
+}
+function startPuzzle(src) {
+  $("overlay-pick").hidden = true;
+  puzzle.start(pickLevel.album, pickLevel.lvl, src);
+}
+$("pick-random").addEventListener("click", () => startPuzzle(pickSources[(Math.random() * pickSources.length) | 0]));
+$("pick-cancel").addEventListener("click", () => { $("overlay-pick").hidden = true; });
+
+async function startZoom(album, lvl) {
+  bags.game.clear();
+  const srcs = await albumSources(album);
+  await preload(srcs);
+  zoom.start(album, lvl, srcs, playerList());
+}
+
 /* ===================== Système ===================== */
-addEventListener("resize", layoutBoard);
+addEventListener("resize", () => { layoutBoard(); puzzle.layout(); zoom.layout(); });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { audio.suspend(); if (game.started) pause(); }
-  else audio.resume();
+  if (document.hidden) { audio.suspend(); if (game.started) pause(); puzzle.onHidden(); zoom.onHidden(); }
+  else { audio.resume(); puzzle.onVisible(); zoom.onVisible(); }
 });
 // Le son ne peut démarrer qu'après un premier toucher (règle des navigateurs)
 addEventListener("pointerdown", function first() {
@@ -619,7 +732,7 @@ addEventListener("appinstalled", () => { installEvent = null; renderInstall(); t
  * Les albums (IndexedDB) et les réglages (localStorage) ne sont jamais effacés. */
 let pendingReload = false;
 function reloadIfIdle() {
-  if (game.active) { pendingReload = true; return; }
+  if (game.active || busy) { pendingReload = true; return; }
   location.reload();
 }
 if ("serviceWorker" in navigator && location.protocol !== "file:") {

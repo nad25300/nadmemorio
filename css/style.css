@@ -167,6 +167,87 @@ body::after { /* grain subtil */
 .pill.accent { background: var(--grad); border-color: transparent; }
 .pill[hidden] { display: none; }
 
+/* ---------- Choix du jeu ---------- */
+.games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.game-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px 10px;
+  border-radius: 14px; background: rgba(0,0,0,.22); border: 1px solid var(--stroke);
+  transition: transform .12s ease, background .2s, border-color .2s, box-shadow .2s;
+}
+.game-tile:active { transform: scale(.96); }
+.game-tile .gi { font-size: 1.7rem; line-height: 1.1; filter: saturate(.6); opacity: .75; transition: all .2s; }
+.game-tile strong { font-size: .98rem; }
+.game-tile small { font-size: .72rem; color: var(--muted); }
+.game-tile.on {
+  background: linear-gradient(160deg, rgba(59,130,246,.35), rgba(139,92,246,.35));
+  border-color: rgba(165,180,252,.7);
+  box-shadow: 0 0 0 1px rgba(165,180,252,.35) inset, 0 8px 22px rgba(99,102,241,.35);
+}
+.game-tile.on .gi { filter: none; opacity: 1; transform: scale(1.12); }
+.players-block { display: flex; flex-direction: column; gap: 10px; }
+.players-block[hidden] { display: none; }
+
+/* ---------- Écrans de jeu (Puzzle, Zoom) ---------- */
+.game-screen { overflow: hidden; }
+.game-tip { margin: 8px 0 0; text-align: center; font-size: .8rem; color: var(--muted); }
+
+.pz-board {
+  position: relative; border-radius: 14px; overflow: hidden;
+  background: rgba(0,0,0,.35); box-shadow: 0 12px 34px rgba(3,4,30,.6), 0 0 0 1px var(--stroke);
+}
+.pz-piece {
+  position: absolute; top: 0; left: 0; padding: 0;
+  background-repeat: no-repeat; background-color: #11153f;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.35);
+  transition: transform .3s cubic-bezier(.3,.7,.3,1), box-shadow .2s, filter .2s;
+}
+.pz-piece.sel { z-index: 2; box-shadow: inset 0 0 0 3px #a5b4fc, 0 0 22px rgba(129,140,248,.9); filter: brightness(1.15); }
+.pz-piece.good { animation: goodPulse .6s ease; }
+@keyframes goodPulse { 40% { box-shadow: inset 0 0 0 3px #6ee7b7, 0 0 18px rgba(110,231,183,.8); } }
+.pz-board.solved .pz-piece { box-shadow: none; transition: box-shadow .6s ease; }
+.pz-board.solved { box-shadow: 0 0 0 3px #6ee7b7, 0 0 40px rgba(110,231,183,.5); transition: box-shadow .6s ease; }
+.pz-model { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; z-index: 5; transition: opacity .2s; }
+.pz-board.peek .pz-model { opacity: 1; }
+#pz-peek { font-size: 1.15rem; touch-action: none; }
+
+.zm-progress { height: 6px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.zm-progress div { height: 100%; width: 100%; background: linear-gradient(90deg, #34d399, #facc15, #f472b6); border-radius: 6px; }
+.zm-msg { margin: 10px 0 8px; min-height: 1.4em; text-align: center; font-weight: 800; font-size: 1.1rem; color: var(--c, #a5b4fc); }
+.zm-frame {
+  position: relative; overflow: hidden; border-radius: 18px; background: #0b1030;
+  border: 2px solid rgba(255,255,255,.8);
+  box-shadow: 0 0 0 4px rgba(99,102,241,.3), 0 0 40px rgba(59,130,246,.35), 0 14px 34px rgba(3,4,30,.6);
+}
+.zm-frame img { width: 100%; height: 100%; object-fit: cover; display: block; will-change: transform; }
+.zm-actions { padding-top: 12px; display: grid; gap: 8px; }
+.zm-actions.two { grid-template-columns: 1fr 1fr; }
+.zm-actions.grid { grid-template-columns: repeat(var(--n, 2), 1fr); }
+.zm-actions .buzz { padding: 18px; font-size: 1.2rem; }
+.buzz-player {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; min-width: 0;
+  border-radius: 14px; font-size: 1.4rem; font-weight: 800;
+  background: color-mix(in srgb, var(--c) 30%, rgba(10,13,42,.8));
+  border: 2px solid var(--c); box-shadow: 0 0 16px color-mix(in srgb, var(--c) 45%, transparent);
+}
+.buzz-player span { font-size: .8rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buzz-player:active { transform: scale(.95); }
+.buzz-player:disabled { opacity: .35; box-shadow: none; }
+.btn.good { background: linear-gradient(135deg, #10b981, #059669); border-color: transparent; }
+.btn.bad { background: linear-gradient(135deg, #e11d48, #9f1239); border-color: transparent; }
+.player.locked { opacity: .3; }
+
+/* ---------- Choix de la photo (puzzle) ---------- */
+.modal.pick { max-width: 420px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+.pick-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px;
+  overflow-y: auto; min-height: 0; padding: 2px;
+}
+.pick-thumb {
+  aspect-ratio: 3 / 4; border-radius: 10px; background-size: cover; background-position: center;
+  border: 1px solid var(--stroke); transition: transform .1s;
+}
+.pick-thumb:active { transform: scale(.94); box-shadow: 0 0 0 2px #a5b4fc; }
+
 /* ---------- Paramètres ---------- */
 .switch-row {
   display: flex; align-items: center; justify-content: space-between; width: 100%;
