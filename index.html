@@ -7,7 +7,7 @@
   <meta name="description" content="Le memory avec tes propres photos">
   <meta name="theme-color" content="#0a0d2a">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -51,9 +51,54 @@
 
       <div class="toggles">
         <button class="pill" id="btn-music" aria-pressed="true"></button>
-        <button class="pill" id="btn-sfx" aria-pressed="true"></button>
-        <button class="pill accent" id="btn-install" hidden>⬇ Installer l'app</button>
+        <button class="pill" id="btn-settings">⚙ Paramètres</button>
+        <button class="pill accent" id="btn-install" hidden>📲 Installer l'app</button>
       </div>
+    </div>
+  </section>
+
+  <!-- ================= PARAMÈTRES ================= -->
+  <section id="screen-settings" class="screen" aria-labelledby="settings-title">
+    <div class="wrap">
+      <header class="topbar">
+        <button class="round" data-back="home" aria-label="Retour">‹</button>
+        <h2 id="settings-title">Paramètres</h2>
+        <span class="round ghost"></span>
+      </header>
+
+      <div class="glass panel">
+        <div class="label">Son &amp; vibrations</div>
+        <button class="switch-row" id="sw-music" role="switch" aria-checked="true"><span>🎵 Musique</span><i></i></button>
+        <button class="switch-row" id="sw-sfx" role="switch" aria-checked="true"><span>🔊 Effets sonores</span><i></i></button>
+        <button class="switch-row" id="sw-vibrate" role="switch" aria-checked="true"><span>📳 Vibrations</span><i></i></button>
+      </div>
+
+      <div class="glass panel">
+        <div class="label">Application sur le téléphone</div>
+        <div class="install-card">
+          <img src="icons/icon-192.png" alt="" width="64" height="64">
+          <span><strong>Nadmémorio</strong><small id="install-status"></small></span>
+        </div>
+        <button class="btn primary block" id="btn-install-2">📲 Créer le raccourci sur l'écran d'accueil</button>
+        <p class="help" id="install-help" hidden>
+          Dans <strong>Chrome</strong> : touche le menu <strong>⋮</strong> en haut à droite, puis
+          <strong>« Installer l'application »</strong> ou <strong>« Ajouter à l'écran d'accueil »</strong>.
+          L'icône Nadmémorio apparaît alors avec tes autres applis.
+        </p>
+      </div>
+
+      <div class="glass panel">
+        <div class="label">Partager le jeu</div>
+        <div class="qr-box" id="qr"></div>
+        <p class="share-url" id="share-url"></p>
+        <div class="two">
+          <button class="btn" id="btn-share">📤 Partager</button>
+          <button class="btn" id="btn-copy">🔗 Copier le lien</button>
+        </div>
+        <p class="help">Fais scanner ce QR code avec l'appareil photo d'un autre téléphone. Chacun crée ses propres albums : <strong>tes photos ne sont jamais partagées</strong>.</p>
+      </div>
+
+      <p class="version" id="version"></p>
     </div>
   </section>
 

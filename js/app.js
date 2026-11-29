@@ -1,6 +1,12 @@
 import * as db from "./db.js";
 import { processImage } from "./images.js";
 import * as audio from "./audio.js";
+import { qrSvg } from "./qr.js";
+
+/* Numéro de version affiché dans les Paramètres (à changer avec VERSION dans sw.js). */
+const APP_VERSION = "1.3";
+/* Adresse publique du jeu (utilisée pour le QR code quand on teste sur le PC). */
+const PUBLIC_URL = "https://nad25300.github.io/nadmemorio/";
 
 /* ===================== Réglages ===================== */
 const MIN_PHOTOS = 12;
@@ -24,7 +30,7 @@ const MISMATCH_DELAY = 950;
 /* ===================== Sauvegarde locale ===================== */
 const KEY = "nadmemorio.settings.v1";
 const settings = Object.assign(
-  { music: true, sfx: true, players: 1, names: ["Joueur 1", "Joueur 2", "Joueur 3", "Joueur 4"], albumId: "demo", best: {} },
+  { music: true, sfx: true, vibrate: true, players: 1, names: ["Joueur 1", "Joueur 2", "Joueur 3", "Joueur 4"], albumId: "demo", best: {} },
   (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
 );
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (_) {} };
@@ -50,7 +56,7 @@ const shuffle = (arr) => {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 };
-const vibrate = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (_) {} };
+const vibrate = (p) => { try { if (settings.vibrate && navigator.vibrate) navigator.vibrate(p); } catch (_) {} };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Gestion des URL temporaires d'images (libérées à chaque nouvel affichage). */
@@ -83,7 +89,7 @@ function confirmBox(text, yes = "Supprimer") {
 }
 
 /* ===================== Navigation ===================== */
-const screens = ["home", "albums", "editor", "game"];
+const screens = ["home", "albums", "editor", "game", "settings"];
 function show(name) {
   screens.forEach((s) => $(`screen-${s}`).classList.toggle("active", s === name));
   $(`screen-${name}`).scrollTop = 0;
@@ -162,7 +168,10 @@ function renderToggles() {
   const m = settings.music ? "🎵 Musique ON" : "🎵 Musique OFF";
   const s = settings.sfx ? "🔊 Sons ON" : "🔇 Sons OFF";
   ["btn-music", "btn-music-2"].forEach((id) => { $(id).textContent = m; $(id).setAttribute("aria-pressed", String(settings.music)); $(id).classList.toggle("off", !settings.music); });
-  ["btn-sfx", "btn-sfx-2"].forEach((id) => { $(id).textContent = s; $(id).setAttribute("aria-pressed", String(settings.sfx)); $(id).classList.toggle("off", !settings.sfx); });
+  $("btn-sfx-2").textContent = s; $("btn-sfx-2").classList.toggle("off", !settings.sfx);
+  $("sw-music").setAttribute("aria-checked", String(settings.music));
+  $("sw-sfx").setAttribute("aria-checked", String(settings.sfx));
+  $("sw-vibrate").setAttribute("aria-checked", String(settings.vibrate));
 }
 function toggleMusic() {
   settings.music = !settings.music; save();
@@ -174,13 +183,19 @@ function toggleSfx() {
   audio.setSfx(settings.sfx);
   renderToggles();
 }
-["btn-music", "btn-music-2"].forEach((id) => $(id).addEventListener("click", toggleMusic));
-["btn-sfx", "btn-sfx-2"].forEach((id) => $(id).addEventListener("click", toggleSfx));
+["btn-music", "btn-music-2", "sw-music"].forEach((id) => $(id).addEventListener("click", toggleMusic));
+["btn-sfx-2", "sw-sfx"].forEach((id) => $(id).addEventListener("click", toggleSfx));
+$("sw-vibrate").addEventListener("click", () => {
+  settings.vibrate = !settings.vibrate; save();
+  renderToggles();
+  vibrate(40);
+});
 
 $("album-chip").addEventListener("click", () => openAlbums());
 $("cta-create").addEventListener("click", () => newAlbum());
 
 function goHome() {
+  if (pendingReload) { location.reload(); return; }   // une mise à jour attendait la fin de la partie
   stopTimer();
   game.active = false;
   bags.game.clear();
@@ -546,19 +561,76 @@ addEventListener("pointerdown", function first() {
   removeEventListener("pointerdown", first);
 }, { once: true });
 
-// Bouton « Installer l'app » (Android / Chrome)
+/* ===================== PARAMÈTRES ===================== */
+const shareUrl = () =>
+  /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? PUBLIC_URL : location.origin + location.pathname.replace(/index\.html$/, "");
+
+function openSettings() {
+  renderToggles();
+  renderInstall();
+  const url = shareUrl();
+  try { $("qr").innerHTML = qrSvg(url); } catch (_) { $("qr").textContent = "QR code indisponible"; }
+  $("share-url").textContent = url.replace(/^https?:\/\//, "");
+  $("version").textContent = `Nadmémorio ${APP_VERSION} · se met à jour tout seul · tes albums restent dans ce téléphone`;
+  show("settings");
+}
+$("btn-settings").addEventListener("click", openSettings);
+
+$("btn-share").addEventListener("click", async () => {
+  const url = shareUrl();
+  if (navigator.share) {
+    try { await navigator.share({ title: "Nadmémorio", text: "Viens jouer à Nadmémorio, le memory avec tes propres photos !", url }); } catch (_) {}
+  } else copyLink();
+});
+$("btn-copy").addEventListener("click", copyLink);
+async function copyLink() {
+  try { await navigator.clipboard.writeText(shareUrl()); toast("Lien copié 🔗"); }
+  catch (_) { toast(shareUrl()); }
+}
+
+/* ===================== Installation (raccourci écran d'accueil) ===================== */
 let installEvent = null;
-addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; $("btn-install").hidden = false; });
-$("btn-install").addEventListener("click", async () => {
-  if (!installEvent) return;
+const isInstalled = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+function renderInstall() {
+  const installed = isInstalled();
+  $("btn-install").hidden = installed || !installEvent;
+  $("install-status").textContent = installed
+    ? "✓ Installée sur ce téléphone"
+    : installEvent ? "Prête à être installée" : "Pas encore installée";
+  $("btn-install-2").hidden = installed;
+  $("install-help").hidden = installed || !!installEvent;
+}
+async function promptInstall() {
+  if (!installEvent) { $("install-help").hidden = false; openSettings(); return; }
   installEvent.prompt();
   await installEvent.userChoice.catch(() => {});
-  installEvent = null; $("btn-install").hidden = true;
-});
-addEventListener("appinstalled", () => { $("btn-install").hidden = true; toast("Nadmémorio est installé 🎉"); });
+  installEvent = null;
+  renderInstall();
+}
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; renderInstall(); });
+$("btn-install").addEventListener("click", promptInstall);
+$("btn-install-2").addEventListener("click", promptInstall);
+addEventListener("appinstalled", () => { installEvent = null; renderInstall(); toast("Nadmémorio est sur ton écran d'accueil 🎉"); });
 
+/* ===================== Mise à jour automatique =====================
+ * À chaque ouverture (et au retour dans l'appli), le jeu vérifie s'il existe une nouvelle version.
+ * Si oui, il se recharge tout seul dès qu'aucune partie n'est en cours.
+ * Les albums (IndexedDB) et les réglages (localStorage) ne sont jamais effacés. */
+let pendingReload = false;
+function reloadIfIdle() {
+  if (game.active) { pendingReload = true; return; }
+  location.reload();
+}
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
-  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController) reloadIfIdle(); });
+  addEventListener("load", async () => {
+    try {
+      const reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+    } catch (_) {}
+  });
 }
 
 if (settings.music) audio.preloadMusic();

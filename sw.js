@@ -1,7 +1,9 @@
-/* Service worker : permet de jouer sans connexion.
- * « Réseau d'abord, sinon cache » : toujours la dernière version quand il y a du réseau,
- * et le jeu marche hors-ligne. Les photos, elles, sont dans le téléphone (IndexedDB). */
-const VERSION = "nadmemorio-v3";
+/* Service worker : mode hors-ligne + mise à jour automatique.
+ * - Avec du réseau : on vérifie toujours la dernière version en ligne (no-cache).
+ * - Sans réseau : on joue avec la dernière version gardée en mémoire.
+ * - Les albums (IndexedDB) ne sont JAMAIS touchés : seul le cache des fichiers du jeu est renouvelé.
+ * ⚠ Changer VERSION à chaque mise à jour publiée (même numéro que APP_VERSION dans js/app.js). */
+const VERSION = "nadmemorio-1.3";
 const SHELL = [
   "./",
   "index.html",
@@ -10,17 +12,22 @@ const SHELL = [
   "js/db.js",
   "js/images.js",
   "js/audio.js",
+  "js/qr.js",
   "manifest.webmanifest",
-  "icons/icon.svg",
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/apple-touch-icon.png",
+  "icons/favicon-64.png",
   "img/logo-bynad.png",
   "audio/tropical-sunset-dub.mp3",
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(VERSION)
+      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (e) => {
@@ -32,13 +39,14 @@ self.addEventListener("activate", (e) => {
 });
 
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET" || !e.request.url.startsWith(self.location.origin)) return;
+  const req = e.request;
+  if (req.method !== "GET" || !req.url.startsWith(self.location.origin)) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(req.url, { cache: "no-cache" })
       .then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
+        if (res.status === 200) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req.url, copy)).catch(() => {}); }
         return res;
       })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
+      .catch(() => caches.match(req.url, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
   );
 });
