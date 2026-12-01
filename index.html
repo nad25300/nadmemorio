@@ -204,7 +204,7 @@
       <div class="hud-row">
         <button class="round" id="adv-back" aria-label="Retour">‹</button>
         <div class="adv-title"><strong id="adv-name"></strong><small id="adv-today"></small></div>
-        <button class="round" id="adv-edit" aria-label="Réglages parents">⚙</button>
+        <button class="round" id="adv-edit" aria-label="Réglages">⚙</button>
       </div>
     </header>
     <main class="adv-view" id="adv-view">
@@ -219,51 +219,36 @@
     </div>
   </section>
 
-  <!-- ================= CALENDRIER DE L'AVENT (parents) ================= -->
-  <section id="screen-advent-edit" class="screen" aria-labelledby="adv-edit-title">
-    <div class="wrap">
-      <header class="topbar">
-        <button class="round" id="adv-edit-back" aria-label="Retour">‹</button>
-        <h2 id="adv-edit-title">Nouveau calendrier</h2>
-        <button class="round danger" id="adv-del" aria-label="Supprimer le calendrier">🗑</button>
-      </header>
-
-      <div class="glass panel">
-        <label class="label" for="adv-child">Prénom de l'enfant</label>
-        <input class="input" id="adv-child" maxlength="20" placeholder="Ex. Léo" autocomplete="off">
-
-        <div class="label">La photo</div>
-        <div class="adv-preview empty" id="adv-preview">
-          <div class="adv-stage" id="adv-pv"></div>
-          <p class="adv-empty-msg">Choisis une photo pleine de détails : le salon décoré, le sapin, une photo de famille…</p>
-        </div>
-        <p class="help">Les numéros 1 à 24 sont déjà cachés. <strong>Fais-les glisser</strong> pour les cacher ailleurs si tu veux.</p>
-        <div class="two">
-          <label class="btn primary" for="adv-file" id="adv-photo-btn">📷 Choisir la photo</label>
-          <button class="btn" id="adv-shuffle">🎲 Replacer</button>
-        </div>
-        <input type="file" id="adv-file" accept="image/*" hidden>
-        <button class="btn block small-btn" id="adv-noel">🎄 Reprendre la photo de Noël et ses cachettes</button>
-
-        <div class="label">Difficulté</div>
-        <div class="seg three" id="adv-level" role="radiogroup" aria-label="Difficulté"></div>
-        <p class="help">Facile : gros numéros bien visibles · Difficile : petits numéros camouflés.</p>
+  <!-- ================= CALENDRIER : prénom ================= -->
+  <div class="overlay" id="overlay-adv-name" hidden>
+    <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="adv-name-title">
+      <div class="stars" aria-hidden="true">🎄</div>
+      <h2 id="adv-name-title">Comment tu t'appelles ?</h2>
+      <p>Avec le même prénom, tu retrouves ton calendrier.</p>
+      <input class="input name-big" id="adv-name-input" maxlength="20" placeholder="Ton prénom" autocomplete="off" aria-label="Ton prénom">
+      <div class="label left">Difficulté</div>
+      <div class="seg three" id="adv-name-level" role="radiogroup" aria-label="Difficulté"></div>
+      <div class="modal-actions row">
+        <button class="btn" id="adv-name-cancel">Annuler</button>
+        <button class="btn primary" id="adv-name-ok">C'est parti 🎄</button>
       </div>
-
-      <div class="glass panel">
-        <div class="label">Les 24 bons <span class="label-hint">— modifie-les comme tu veux</span></div>
-        <div class="bons" id="adv-bons"></div>
-      </div>
-
-      <div class="glass panel">
-        <div class="label">Options</div>
-        <button class="switch-row" id="adv-test" role="switch" aria-checked="false"><span>🔓 Tout débloquer (pour tester)</span><i></i></button>
-        <button class="btn block" id="adv-reset">↺ Refermer toutes les cases</button>
-      </div>
-
-      <button class="btn primary block" id="adv-save">✓ Enregistrer et jouer</button>
     </div>
-  </section>
+  </div>
+
+  <!-- ================= CALENDRIER : réglages ================= -->
+  <div class="overlay" id="overlay-adv-set" hidden>
+    <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="adv-set-title">
+      <h2 id="adv-set-title">Réglages</h2>
+      <div class="label left">Difficulté</div>
+      <div class="seg three" id="adv-set-level" role="radiogroup" aria-label="Difficulté"></div>
+      <button class="switch-row" id="adv-test" role="switch" aria-checked="false"><span>🔓 Tout débloquer (test)</span><i></i></button>
+      <div class="modal-actions">
+        <button class="btn" id="adv-reset">↺ Refermer toutes les cases</button>
+        <button class="btn danger" id="adv-del">🗑 Supprimer ce calendrier</button>
+        <button class="btn primary" id="adv-set-close">Fermer</button>
+      </div>
+    </div>
+  </div>
 
   <div class="turn-banner" id="turn-banner" aria-live="polite"></div>
 

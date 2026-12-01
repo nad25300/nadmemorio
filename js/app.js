@@ -1,5 +1,5 @@
 import * as db from "./db.js";
-import { processImage, processImageFull } from "./images.js";
+import { processImage } from "./images.js";
 import * as audio from "./audio.js";
 import { qrSvg } from "./qr.js";
 import { initPuzzle } from "./puzzle.js";
@@ -7,7 +7,7 @@ import { initZoom } from "./zoom.js";
 import { initAdvent } from "./advent.js";
 
 /* Numéro de version affiché dans les Paramètres (à changer avec VERSION dans sw.js). */
-const APP_VERSION = "1.6";
+const APP_VERSION = "1.7";
 /* Adresse publique du jeu (utilisée pour le QR code quand on teste sur le PC). */
 const PUBLIC_URL = "https://nad25300.github.io/nadmemorio/";
 
@@ -114,7 +114,7 @@ function confirmBox(text, yes = "Supprimer") {
 }
 
 /* ===================== Navigation ===================== */
-const screens = ["home", "albums", "editor", "game", "settings", "puzzle", "zoom", "advent", "advent-edit"];
+const screens = ["home", "albums", "editor", "game", "settings", "puzzle", "zoom", "advent"];
 function show(name) {
   screens.forEach((s) => $(`screen-${s}`).classList.toggle("active", s === name));
   $(`screen-${name}`).scrollTop = 0;
@@ -172,7 +172,12 @@ async function renderHome() {
   $("games").replaceChildren(...GAMES.map((g) => h("button", {
     class: "game-tile" + (settings.game === g.id ? " on" : ""),
     role: "radio", "aria-checked": String(settings.game === g.id),
-    onclick: () => { settings.game = g.id; save(); renderHome(); },
+    onclick: async () => {
+      settings.game = g.id; save();
+      await renderHome();
+      // Calendrier de l'Avent : la toute première fois, on demande directement le prénom
+      if (g.id === "advent" && !(await advent.count())) advent.askName();
+    },
   }, h("span", { class: "gi" }, g.icon), h("strong", {}, g.name), h("small", {}, g.desc))));
   const isAdvent = settings.game === "advent";
   $("players-block").hidden = settings.game === "puzzle" || isAdvent;
@@ -644,7 +649,7 @@ const gameCtx = {
 };
 const puzzle = initPuzzle(gameCtx);
 const zoom = initZoom(gameCtx);
-const advent = initAdvent({ ...gameCtx, toast, confetti, db, processImageFull });
+const advent = initAdvent({ ...gameCtx, toast, confetti, db });
 
 let pickSources = [], pickLevel = null;
 async function pickPhoto(album, lvl) {
