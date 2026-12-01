@@ -31,6 +31,73 @@ export const DEFAULT_BONS = [
   "C'est le grand soir ! Un câlin magique avant l'arrivée du Père Noël 🎅",
 ];
 
+/* Jours spéciaux, toujours les mêmes */
+const SPECIAL = { 6: DEFAULT_BONS[5], 24: DEFAULT_BONS[23] };
+
+/* Réserve d'idées : chaque nouveau calendrier en tire une liste différente. */
+const IDEAS = [
+  ...DEFAULT_BONS.filter((_, i) => i !== 5 && i !== 23),
+  "Une chasse au trésor dans la maison 🗺️",
+  "Fabriquer des décorations en pâte à sel 🎨",
+  "Un pique-nique dans le salon 🧺",
+  "Un appel en visio avec quelqu'un que tu aimes 📞",
+  "Choisir la musique dans la voiture toute la journée 🎶",
+  "Une séance photo de Noël déguisé(e) 📸",
+  "Faire des crêpes ou des gaufres ensemble 🥞",
+  "Apprendre un tour de magie ensemble 🎩",
+  "Construire une cabane géante avec les coussins 🏰",
+  "Une soirée karaoké de chansons de Noël 🎤",
+  "Fabriquer une couronne de Noël pour la porte 🚪",
+  "Un petit livre ou un petit jouet surprise 📚",
+  "Lire un conte de Noël à la lampe torche 🔦",
+  "Découper des flocons en papier pour les fenêtres ❄️",
+  "Un dîner aux chandelles comme au restaurant 🕯️",
+  "Une soirée jeux vidéo en famille 🕹️",
+  "Un coloriage de Noël avec papa ou maman 🖍️",
+  "Un goûter avec quelques bonbons 🍬",
+  "Une visite au marché de Noël 🎪",
+  "Choisir un jouet à donner pour faire plaisir à un autre enfant 💝",
+  "Faire des pizzas maison avec ta garniture préférée 🍕",
+  "Une matinée pyjama sans se presser 🛌",
+  "Un concours de dessins en famille 🏆",
+  "Planter une graine et la regarder pousser 🌱",
+  "Écrire un mot gentil pour chaque personne de la maison 💬",
+  "Une course aux bisous 😘",
+  "Un spectacle de marionnettes ou de doudous 🧸",
+  "Une bataille de coussins (ou de boules de neige !) ☃️",
+];
+
+const shuffled = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/** Liste de 24 bons pour un nouveau calendrier : on prend d'abord les idées les moins utilisées
+ *  par les autres calendriers, pour que chaque enfant ait une liste différente. */
+function makeBons(others) {
+  const used = new Map();
+  others.forEach((c) => (c.bons || []).forEach((b) => used.set(b, (used.get(b) || 0) + 1)));
+  const pick = shuffled(IDEAS).sort((a, b) => (used.get(a) || 0) - (used.get(b) || 0)).slice(0, 22);
+  const list = shuffled(pick);
+  list.splice(5, 0, SPECIAL[6]);
+  list.splice(23, 0, SPECIAL[24]);
+  return list;
+}
+
+/** 24 nouvelles cachettes au hasard (bien espacées, pas collées aux bords). */
+function randomPositions() {
+  const ratio = 1536 / 1024, pos = [];
+  for (let n = 0; n < 24; n++) {
+    let best = null, bestD = -1;
+    for (let t = 0; t < 300; t++) {
+      const p = { x: 0.05 + Math.random() * 0.9, y: 0.07 + Math.random() * 0.86 };
+      const d = pos.length ? Math.min(...pos.map((q) => Math.hypot((p.x - q.x) * ratio, p.y - q.y))) : 1;
+      if (d > bestD) { best = p; bestD = d; }
+      if (d >= 0.11) break;
+    }
+    best.r = Math.random() * 2 - 1;
+    pos.push(best);
+  }
+  return pos;
+}
+
 /* Photo de Noël fournie par Nad, avec 24 cachettes choisies à la main (x, y en fraction de la photo). */
 export const NOEL = {
   url: "img/advent-noel.webp", w: 1536, h: 1024,
@@ -80,14 +147,17 @@ export function initAdvent(ctx) {
   let pendingLevel = "moyen";
 
   /* ---------- Couleur du fond sous chaque cachette ---------- */
-  function sampleColors(img) {
-    if (bgColors) return bgColors;
+  let pix = null;   // petite copie de la photo pour lire ses couleurs
+  function sampleColors(img, positions) {
     const W = 480, H = Math.round((W * NOEL.h) / NOEL.w);
-    const c = document.createElement("canvas"); c.width = W; c.height = H;
-    const g = c.getContext("2d", { willReadFrequently: true });
-    g.drawImage(img, 0, 0, W, H);
+    if (!pix) {
+      const c = document.createElement("canvas"); c.width = W; c.height = H;
+      pix = c.getContext("2d", { willReadFrequently: true });
+      pix.drawImage(img, 0, 0, W, H);
+    }
+    const g = pix;
     const R = 9;
-    bgColors = NOEL.pos.map(([x, y]) => {
+    bgColors = positions.map(({ x, y }) => {
       const cx = Math.round(x * W), cy = Math.round(y * H);
       const x0 = Math.max(0, cx - R), y0 = Math.max(0, cy - R);
       const d = g.getImageData(x0, y0, Math.min(W - x0, R * 2), Math.min(H - y0, R * 2)).data;
@@ -145,7 +215,13 @@ export function initAdvent(ctx) {
       open(found.id);
       return;
     }
-    const c = { id: db.newId(), created: Date.now(), child: name, level: pendingLevel, opened: new Array(24).fill(false), test: false };
+    const c = {
+      id: db.newId(), created: Date.now(), child: name, level: pendingLevel, test: false,
+      pos: randomPositions(),                   // nouvelles cachettes pour chaque calendrier
+      bons: makeBons(list),                     // liste d'idées différente des autres calendriers
+      opened: new Array(24).fill(false),
+      used: new Array(24).fill(false),          // bons déjà validés
+    };
     await db.saveCalendar(c);
     db.askPersistence && db.askPersistence();
     open(c.id);
@@ -170,13 +246,18 @@ export function initAdvent(ctx) {
   async function open(id) {
     cal = await db.getCalendar(id);
     if (!cal) { toast("Calendrier introuvable"); ctx.goHome(); return; }
+    // calendriers créés avec une ancienne version : on complète ce qui manque
     if (!Array.isArray(cal.opened) || cal.opened.length !== 24) cal.opened = new Array(24).fill(false);
+    if (!Array.isArray(cal.used) || cal.used.length !== 24) cal.used = new Array(24).fill(false);
+    if (!Array.isArray(cal.pos) || cal.pos.length !== 24 || cal.photo) cal.pos = NOEL.pos.map(([x, y], i) => ({ x, y, r: NOEL.rot[i] }));
+    if (!Array.isArray(cal.bons) || cal.bons.length !== 24) cal.bons = DEFAULT_BONS.slice();
+    delete cal.photo;
     if (!LEVELS[cal.level]) cal.level = "moyen";
     $("adv-name").textContent = `Calendrier de ${cal.child}`;
     if (img.getAttribute("src") !== NOEL.url) img.src = NOEL.url;
     show("advent");
     try { await img.decode(); } catch (_) {}
-    sampleColors(img);
+    sampleColors(img, cal.pos);
     refresh();
     requestAnimationFrame(() => fit(true));
   }
@@ -189,13 +270,14 @@ export function initAdvent(ctx) {
   function drawNumbers() {
     stage.querySelectorAll(".adv-num").forEach((e) => e.remove());
     const lv = LEVELS[cal.level];
-    NOEL.pos.forEach(([x, y], i) => {
+    cal.pos.forEach(({ x, y, r }, i) => {
       const st = numberStyle(i, lv);
       stage.append(h("button", {
         class: "adv-num" + (cal.opened[i] ? " open" : ""), "data-n": i + 1, "aria-label": `Numéro ${i + 1}`,
-        style: { left: `${x * 100}%`, top: `${y * 100}%`, "--rot": `${NOEL.rot[i] * lv.rot}deg`, color: st.color, textShadow: st.textShadow },
+        style: { left: `${x * 100}%`, top: `${y * 100}%`, "--rot": `${r * lv.rot}deg`, color: st.color, textShadow: st.textShadow },
       }, String(i + 1)));
     });
+    renderBons();
     stage.style.setProperty("--fs", `${Math.max(11, z.bw * lv.size)}px`);
   }
 
@@ -304,14 +386,58 @@ export function initAdvent(ctx) {
     audio.sfx.turn();
   });
 
+  /* ---------- Bon cadeau ---------- */
+  let bonShown = 0;
   function showBon(n, fresh) {
+    bonShown = n;
     $("bon-num").textContent = n;
     $("bon-for").textContent = `Pour ${cal.child}`;
-    $("bon-text").textContent = DEFAULT_BONS[n - 1];
+    $("bon-text").textContent = cal.bons[n - 1];
     $("bon-title").textContent = fresh ? "Bravo, tu l'as trouvé ! 🎉" : `Ton bon du ${n} décembre`;
+    renderBonState();
     $("overlay-bon").hidden = false;
   }
+  function renderBonState() {
+    const used = cal.used[bonShown - 1];
+    $("bon-ticket").classList.toggle("used", used);
+    $("bon-stamp").hidden = !used;
+    $("bon-use").textContent = used ? "↺ Annuler la validation" : "✓ Valider ce bon";
+    $("bon-use").className = used ? "btn" : "btn good";
+    $("bon-close").textContent = used ? "Fermer" : "Je le garde pour plus tard";
+  }
+  async function toggleUsed(n) {
+    cal.used[n - 1] = !cal.used[n - 1];
+    await db.saveCalendar(cal);
+    if (cal.used[n - 1]) { audio.sfx.match(); vibrate(30); }
+    renderBons();
+  }
+  $("bon-use").addEventListener("click", async () => { await toggleUsed(bonShown); renderBonState(); });
   $("bon-close").addEventListener("click", () => { $("overlay-bon").hidden = true; });
+
+  /* ---------- Mes bons (sous le calendrier) ---------- */
+  function renderBons() {
+    const box = $("adv-bons-list");
+    const got = cal.opened.map((o, i) => (o ? i + 1 : 0)).filter(Boolean);
+    const left = got.filter((n) => !cal.used[n - 1]).length;
+    $("adv-bons-count").textContent = got.length ? `${left} à utiliser · ${got.length - left} validé${got.length - left > 1 ? "s" : ""}` : "";
+    if (!got.length) {
+      box.replaceChildren(h("p", { class: "adv-bons-empty" }, "Trouve ton premier numéro pour gagner un bon ! 🎁"));
+      return;
+    }
+    // les bons à utiliser d'abord, puis ceux déjà validés
+    got.sort((a, b) => (cal.used[a - 1] - cal.used[b - 1]) || a - b);
+    box.replaceChildren(...got.map((n) => {
+      const used = cal.used[n - 1];
+      return h("div", { class: "adv-bon-item" + (used ? " used" : "") },
+        h("button", { class: "adv-bon-open", onclick: () => showBon(n, false), "aria-label": `Voir le bon ${n}` },
+          h("span", { class: "adv-bon-n" }, String(n)),
+          h("span", { class: "adv-bon-txt" }, cal.bons[n - 1])),
+        h("button", {
+          class: "adv-bon-check", role: "checkbox", "aria-checked": String(used), "aria-label": `Bon ${n} validé`,
+          onclick: () => toggleUsed(n),
+        }, h("i", {}, used ? "✓" : ""), h("small", {}, used ? "Validé" : "Valider")));
+    }));
+  }
   $("adv-back").addEventListener("click", () => ctx.goHome());
 
   /* =====================================================

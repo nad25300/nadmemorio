@@ -217,6 +217,10 @@
       <button class="round" id="adv-hint" aria-label="Indice">💡</button>
       <button class="round" id="adv-zoom-in" aria-label="Zoomer">+</button>
     </div>
+    <div class="adv-bons">
+      <div class="adv-bons-head"><strong>🎁 Mes bons</strong><small id="adv-bons-count"></small></div>
+      <div class="adv-bons-list" id="adv-bons-list"></div>
+    </div>
   </section>
 
   <!-- ================= CALENDRIER : prénom ================= -->
@@ -294,13 +298,17 @@
   <div class="overlay" id="overlay-bon" hidden>
     <div class="bon" role="dialog" aria-modal="true" aria-labelledby="bon-title">
       <p class="bon-title" id="bon-title"></p>
-      <div class="bon-ticket">
+      <div class="bon-ticket" id="bon-ticket">
         <div class="bon-head"><span>🎁 BON</span><span class="bon-badge">N° <b id="bon-num"></b></span></div>
         <p class="bon-for" id="bon-for"></p>
         <p class="bon-text" id="bon-text"></p>
-        <p class="bon-foot">Calendrier de l'Avent · Nadmémorio</p>
+        <span class="bon-stamp" id="bon-stamp" hidden>✓ BON VALIDÉ</span>
+        <p class="bon-foot">Valable tout le mois de décembre · Nadmémorio</p>
       </div>
-      <button class="btn primary block" id="bon-close">Super ! 🎉</button>
+      <div class="modal-actions">
+        <button class="btn good" id="bon-use">✓ Valider ce bon</button>
+        <button class="btn" id="bon-close">Je le garde pour plus tard</button>
+      </div>
     </div>
   </div>
 

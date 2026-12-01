@@ -3,7 +3,7 @@
  * - Sans réseau : on joue avec la dernière version gardée en mémoire.
  * - Les albums (IndexedDB) ne sont JAMAIS touchés : seul le cache des fichiers du jeu est renouvelé.
  * ⚠ Changer VERSION à chaque mise à jour publiée (même numéro que APP_VERSION dans js/app.js). */
-const VERSION = "nadmemorio-1.7";
+const VERSION = "nadmemorio-1.8";
 const SHELL = [
   "./",
   "index.html",

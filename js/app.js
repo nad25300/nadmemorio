@@ -7,7 +7,7 @@ import { initZoom } from "./zoom.js";
 import { initAdvent } from "./advent.js";
 
 /* Numéro de version affiché dans les Paramètres (à changer avec VERSION dans sw.js). */
-const APP_VERSION = "1.7";
+const APP_VERSION = "1.8";
 /* Adresse publique du jeu (utilisée pour le QR code quand on teste sur le PC). */
 const PUBLIC_URL = "https://nad25300.github.io/nadmemorio/";
 
