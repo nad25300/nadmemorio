@@ -1,7 +1,7 @@
 /* Stockage des albums et photos DANS le téléphone (IndexedDB).
  * Rien n'est envoyé sur Internet. */
 const DB_NAME = "nadmemorio";
-const DB_VERSION = 1;
+const DB_VERSION = 2;   // v2 : ajout des calendriers de l'Avent (les albums ne sont pas touchés)
 let dbPromise;
 
 const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -12,13 +12,21 @@ function open() {
   if (!dbPromise) {
     dbPromise = new Promise((res, rej) => {
       const r = indexedDB.open(DB_NAME, DB_VERSION);
+      // ⚠ Migrations UNIQUEMENT additives : on ne supprime jamais un magasin existant.
       r.onupgradeneeded = () => {
         const db = r.result;
-        db.createObjectStore("albums", { keyPath: "id" });
-        const photos = db.createObjectStore("photos", { keyPath: "id" });
-        photos.createIndex("album", "albumId");
+        if (!db.objectStoreNames.contains("albums")) db.createObjectStore("albums", { keyPath: "id" });
+        if (!db.objectStoreNames.contains("photos")) {
+          const photos = db.createObjectStore("photos", { keyPath: "id" });
+          photos.createIndex("album", "albumId");
+        }
+        if (!db.objectStoreNames.contains("calendars")) db.createObjectStore("calendars", { keyPath: "id" });
       };
-      r.onsuccess = () => res(r.result);
+      r.onsuccess = () => {
+        const db = r.result;
+        db.onversionchange = () => db.close();   // laisse une nouvelle version du jeu se mettre à jour
+        res(db);
+      };
       r.onerror = () => rej(r.error);
     });
   }
@@ -92,6 +100,30 @@ export async function deletePhoto(id) {
   t.objectStore("photos").delete(id);
   await done(t);
 }
+
+/* ---------- Calendriers de l'Avent ---------- */
+export async function listCalendars() {
+  const db = await open();
+  const list = await req(db.transaction("calendars").objectStore("calendars").getAll());
+  return list.sort((a, b) => a.created - b.created);
+}
+export async function getCalendar(id) {
+  const db = await open();
+  return req(db.transaction("calendars").objectStore("calendars").get(id));
+}
+export async function saveCalendar(cal) {
+  const db = await open();
+  const t = db.transaction("calendars", "readwrite");
+  t.objectStore("calendars").put(cal);
+  await done(t);
+}
+export async function deleteCalendar(id) {
+  const db = await open();
+  const t = db.transaction("calendars", "readwrite");
+  t.objectStore("calendars").delete(id);
+  await done(t);
+}
+export const newId = uid;
 
 /** Demande au téléphone de ne pas effacer les photos pour libérer de la place. */
 export function askPersistence() {

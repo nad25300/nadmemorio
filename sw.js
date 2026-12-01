@@ -3,7 +3,7 @@
  * - Sans réseau : on joue avec la dernière version gardée en mémoire.
  * - Les albums (IndexedDB) ne sont JAMAIS touchés : seul le cache des fichiers du jeu est renouvelé.
  * ⚠ Changer VERSION à chaque mise à jour publiée (même numéro que APP_VERSION dans js/app.js). */
-const VERSION = "nadmemorio-1.5";
+const VERSION = "nadmemorio-1.6";
 const SHELL = [
   "./",
   "index.html",
@@ -15,6 +15,7 @@ const SHELL = [
   "js/qr.js",
   "js/puzzle.js",
   "js/zoom.js",
+  "js/advent.js",
   "manifest.webmanifest",
   "icons/icon-192.png",
   "icons/icon-512.png",
@@ -22,6 +23,7 @@ const SHELL = [
   "icons/favicon-64.png",
   "img/logo-bynad.png",
   "img/card-back.webp",
+  "img/advent-noel.webp",
   "audio/tropical-sunset-dub.mp3",
 ];
 

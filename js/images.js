@@ -14,6 +14,24 @@ function loadImg(file) {
   });
 }
 
+/** Photo entière (sans recadrage), en plus grand : pour le calendrier de l'Avent où l'on cherche des détails. */
+export async function processImageFull(file, maxSide = 1600) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch (_) { src = await loadImg(file); }
+  const k = Math.min(1, maxSide / Math.max(src.width, src.height));
+  const w = Math.round(src.width * k), h = Math.round(src.height * k);
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(src, 0, 0, w, h);
+  if (src.close) src.close();
+  const blob = await new Promise((res, rej) =>
+    canvas.toBlob((b) => (b ? res(b) : rej(new Error("Compression impossible"))), "image/jpeg", 0.86));
+  return { blob, w, h };
+}
+
 export async function processImage(file) {
   let src;
   try {

@@ -1,12 +1,13 @@
 import * as db from "./db.js";
-import { processImage } from "./images.js";
+import { processImage, processImageFull } from "./images.js";
 import * as audio from "./audio.js";
 import { qrSvg } from "./qr.js";
 import { initPuzzle } from "./puzzle.js";
 import { initZoom } from "./zoom.js";
+import { initAdvent } from "./advent.js";
 
 /* Numéro de version affiché dans les Paramètres (à changer avec VERSION dans sw.js). */
-const APP_VERSION = "1.5";
+const APP_VERSION = "1.6";
 /* Adresse publique du jeu (utilisée pour le QR code quand on teste sur le PC). */
 const PUBLIC_URL = "https://nad25300.github.io/nadmemorio/";
 
@@ -34,6 +35,7 @@ const GAMES = [
   { id: "memory", icon: "🃏", name: "Memory", desc: "Les paires" },
   { id: "puzzle", icon: "🧩", name: "Puzzle", desc: "Reconstitue" },
   { id: "zoom",   icon: "🔍", name: "Zoom",   desc: "Devine" },
+  { id: "advent", icon: "🎄", name: "Avent",  desc: "24 surprises" },
 ];
 /* Couleurs des joueurs : 1 bleu, 2 vert, 3 rouge, 4 rose */
 const PLAYER_COLORS = ["#3b9bff", "#22d36b", "#ff4d4d", "#ff5cc8"];
@@ -112,7 +114,7 @@ function confirmBox(text, yes = "Supprimer") {
 }
 
 /* ===================== Navigation ===================== */
-const screens = ["home", "albums", "editor", "game", "settings", "puzzle", "zoom"];
+const screens = ["home", "albums", "editor", "game", "settings", "puzzle", "zoom", "advent", "advent-edit"];
 function show(name) {
   screens.forEach((s) => $(`screen-${s}`).classList.toggle("active", s === name));
   $(`screen-${name}`).scrollTop = 0;
@@ -172,7 +174,10 @@ async function renderHome() {
     role: "radio", "aria-checked": String(settings.game === g.id),
     onclick: () => { settings.game = g.id; save(); renderHome(); },
   }, h("span", { class: "gi" }, g.icon), h("strong", {}, g.name), h("small", {}, g.desc))));
-  $("players-block").hidden = settings.game === "puzzle";
+  const isAdvent = settings.game === "advent";
+  $("players-block").hidden = settings.game === "puzzle" || isAdvent;
+  $("album-block").hidden = isAdvent;
+  $("levels-label").firstChild.textContent = isAdvent ? "Calendriers " : "Niveau ";
 
   // Album choisi
   const cover = $("album-chip-cover");
@@ -209,7 +214,9 @@ async function renderHome() {
   const tile = (lvl, info, locked, lockText, bestText, onclick) => h("button", { class: "level", disabled: locked, onclick },
     h("strong", {}, lvl.name), h("small", {}, info), h("span", { class: "best" }, locked ? `🔒 ${lockText}` : bestText || ""));
   let tiles;
-  if (settings.game === "puzzle") {
+  if (isAdvent) {
+    tiles = await advent.tiles();
+  } else if (settings.game === "puzzle") {
     tiles = PUZZLE_LEVELS.map((lvl) => {
       const best = settings.best[`pz:${album.id}:${lvl.id}`];
       return tile(lvl, `${lvl.n * lvl.n} pièces`, tooFew, `${MIN_PHOTOS} photos`, best && `🏆 ${best.moves} coups`, () => pickPhoto(album, lvl));
@@ -228,7 +235,7 @@ async function renderHome() {
   }
   $("levels").replaceChildren(...tiles);
   const hint = $("levels-hint");
-  hint.hidden = !tooFew;
+  hint.hidden = !tooFew || isAdvent;
   if (tooFew) hint.textContent = `Ajoute encore ${MIN_PHOTOS - count} photo(s) à cet album pour jouer.`;
 
   renderToggles();
@@ -637,6 +644,7 @@ const gameCtx = {
 };
 const puzzle = initPuzzle(gameCtx);
 const zoom = initZoom(gameCtx);
+const advent = initAdvent({ ...gameCtx, toast, confetti, db, processImageFull });
 
 let pickSources = [], pickLevel = null;
 async function pickPhoto(album, lvl) {
@@ -664,7 +672,7 @@ async function startZoom(album, lvl) {
 }
 
 /* ===================== Système ===================== */
-addEventListener("resize", () => { layoutBoard(); puzzle.layout(); zoom.layout(); });
+addEventListener("resize", () => { layoutBoard(); puzzle.layout(); zoom.layout(); advent.layout(); });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { audio.suspend(); if (game.started) pause(); puzzle.onHidden(); zoom.onHidden(); }
   else { audio.resume(); puzzle.onVisible(); zoom.onVisible(); }

@@ -36,12 +36,14 @@
         <div class="label">Jeu</div>
         <div class="games" id="games" role="radiogroup" aria-label="Choix du jeu"></div>
 
-        <div class="label">Album</div>
-        <button class="album-chip" id="album-chip">
-          <span class="album-cover" id="album-chip-cover"></span>
-          <span class="album-meta"><strong id="album-chip-name"></strong><small id="album-chip-count"></small></span>
-          <span class="chev">›</span>
-        </button>
+        <div class="players-block" id="album-block">
+          <div class="label">Album</div>
+          <button class="album-chip" id="album-chip">
+            <span class="album-cover" id="album-chip-cover"></span>
+            <span class="album-meta"><strong id="album-chip-name"></strong><small id="album-chip-count"></small></span>
+            <span class="chev">›</span>
+          </button>
+        </div>
 
         <div class="players-block" id="players-block">
           <div class="label">Joueurs</div>
@@ -49,7 +51,7 @@
           <div class="names" id="names"></div>
         </div>
 
-        <div class="label">Niveau <span class="label-hint">— touche pour jouer</span></div>
+        <div class="label" id="levels-label">Niveau <span class="label-hint">— touche pour jouer</span></div>
         <div class="levels" id="levels"></div>
         <p class="hint" id="levels-hint" hidden></p>
       </div>
@@ -196,6 +198,73 @@
     <div class="zm-actions" id="zm-actions"></div>
   </section>
 
+  <!-- ================= CALENDRIER DE L'AVENT (enfant) ================= -->
+  <section id="screen-advent" class="screen game-screen advent" aria-label="Calendrier de l'Avent">
+    <header class="hud">
+      <div class="hud-row">
+        <button class="round" id="adv-back" aria-label="Retour">‹</button>
+        <div class="adv-title"><strong id="adv-name"></strong><small id="adv-today"></small></div>
+        <button class="round" id="adv-edit" aria-label="Réglages parents">⚙</button>
+      </div>
+    </header>
+    <main class="adv-view" id="adv-view">
+      <div class="adv-stage" id="adv-stage"><img id="adv-img" alt="Photo du calendrier" draggable="false"></div>
+    </main>
+    <div class="adv-tools">
+      <button class="round" id="adv-zoom-out" aria-label="Dézoomer">−</button>
+      <button class="round" id="adv-zoom-reset" aria-label="Voir toute la photo">⤢</button>
+      <span class="adv-count" id="adv-count"></span>
+      <button class="round" id="adv-hint" aria-label="Indice">💡</button>
+      <button class="round" id="adv-zoom-in" aria-label="Zoomer">+</button>
+    </div>
+  </section>
+
+  <!-- ================= CALENDRIER DE L'AVENT (parents) ================= -->
+  <section id="screen-advent-edit" class="screen" aria-labelledby="adv-edit-title">
+    <div class="wrap">
+      <header class="topbar">
+        <button class="round" id="adv-edit-back" aria-label="Retour">‹</button>
+        <h2 id="adv-edit-title">Nouveau calendrier</h2>
+        <button class="round danger" id="adv-del" aria-label="Supprimer le calendrier">🗑</button>
+      </header>
+
+      <div class="glass panel">
+        <label class="label" for="adv-child">Prénom de l'enfant</label>
+        <input class="input" id="adv-child" maxlength="20" placeholder="Ex. Léo" autocomplete="off">
+
+        <div class="label">La photo</div>
+        <div class="adv-preview empty" id="adv-preview">
+          <div class="adv-stage" id="adv-pv"></div>
+          <p class="adv-empty-msg">Choisis une photo pleine de détails : le salon décoré, le sapin, une photo de famille…</p>
+        </div>
+        <p class="help">Les numéros 1 à 24 sont déjà cachés. <strong>Fais-les glisser</strong> pour les cacher ailleurs si tu veux.</p>
+        <div class="two">
+          <label class="btn primary" for="adv-file" id="adv-photo-btn">📷 Choisir la photo</label>
+          <button class="btn" id="adv-shuffle">🎲 Replacer</button>
+        </div>
+        <input type="file" id="adv-file" accept="image/*" hidden>
+        <button class="btn block small-btn" id="adv-noel">🎄 Reprendre la photo de Noël et ses cachettes</button>
+
+        <div class="label">Difficulté</div>
+        <div class="seg three" id="adv-level" role="radiogroup" aria-label="Difficulté"></div>
+        <p class="help">Facile : gros numéros bien visibles · Difficile : petits numéros camouflés.</p>
+      </div>
+
+      <div class="glass panel">
+        <div class="label">Les 24 bons <span class="label-hint">— modifie-les comme tu veux</span></div>
+        <div class="bons" id="adv-bons"></div>
+      </div>
+
+      <div class="glass panel">
+        <div class="label">Options</div>
+        <button class="switch-row" id="adv-test" role="switch" aria-checked="false"><span>🔓 Tout débloquer (pour tester)</span><i></i></button>
+        <button class="btn block" id="adv-reset">↺ Refermer toutes les cases</button>
+      </div>
+
+      <button class="btn primary block" id="adv-save">✓ Enregistrer et jouer</button>
+    </div>
+  </section>
+
   <div class="turn-banner" id="turn-banner" aria-live="polite"></div>
 
   <!-- ================= FENÊTRES ================= -->
@@ -234,6 +303,19 @@
         <button class="btn" id="confirm-no">Annuler</button>
         <button class="btn danger" id="confirm-yes">Supprimer</button>
       </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay-bon" hidden>
+    <div class="bon" role="dialog" aria-modal="true" aria-labelledby="bon-title">
+      <p class="bon-title" id="bon-title"></p>
+      <div class="bon-ticket">
+        <div class="bon-head"><span>🎁 BON</span><span class="bon-badge">N° <b id="bon-num"></b></span></div>
+        <p class="bon-for" id="bon-for"></p>
+        <p class="bon-text" id="bon-text"></p>
+        <p class="bon-foot">Calendrier de l'Avent · Nadmémorio</p>
+      </div>
+      <button class="btn primary block" id="bon-close">Super ! 🎉</button>
     </div>
   </div>
 
